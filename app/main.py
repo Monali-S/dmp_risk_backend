@@ -44,8 +44,17 @@ def create_mission(mission: Mission):
 
 
 @app.get("/missions", response_model=list[Mission])
-def list_missions():
-    return store.list()
+def list_missions(limit: int = 20, offset: int = 0):
+    return store.list()[offset:offset + limit]
+
+
+@app.get("/missions/summary")
+def missions_summary():
+    return [
+        {"id": m.id, "name": m.name,
+         "task_count": len(m.tasks), "relation_count": len(m.relations)}
+        for m in store.list()
+    ]
 
 
 @app.get("/missions/{mission_id}", response_model=Mission)

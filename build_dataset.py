@@ -107,8 +107,8 @@ def real_task(rng, cat, month, events, cls_stats, pools):
 
 # ------------------------------------------------------------- relation format
 def detect_relation_format(sample_path):
-    fmt = {"key": "relations", "src": "source", "dst": "target", "type": "type",
-           "hier": "hierarchical", "syn": "synergistic", "syn_list": False, "extras": []}
+    fmt = {"key": "relations", "src": "sources", "dst": "target", "type": "type",
+           "hier": "hierarchical", "syn": "synergistic", "syn_list": True, "extras": []}
     try:
         data = json.loads(Path(sample_path).read_text(encoding="utf-8"))
         mission = data if "tasks" in data else next(iter(data.values()))
@@ -196,7 +196,7 @@ def build_mission(rng, idx, real, fmt):
     def rel(srcs, j, kind):
         ids = [tasks[s]["id"] for s in srcs]
         r = {fmt["type"]: kind,
-             fmt["src"]: ids if (kind == fmt["syn"] and fmt["syn_list"]) else ids[0],
+             fmt["src"]: ids,
              fmt["dst"]: tasks[j]["id"]}
         for k in fmt["extras"]:
             r[k] = round(rng.uniform(0.2, 0.8), 2)
@@ -244,8 +244,8 @@ def main():
     for i in range(a.n):
         mid, m, p = build_mission(rng, i + 1, real, fmt)
         missions[mid], prov[mid] = m, p
-    Path(a.out).write_text(json.dumps(missions, indent=2, ensure_ascii=False), encoding="utf-8")
-    (out_dir / "provenance.json").write_text(json.dumps(prov, indent=1, ensure_ascii=False), encoding="utf-8")
+    Path(a.out).write_text(json.dumps(missions, indent=2, ensure_ascii=True), encoding="utf-8")
+    (out_dir / "provenance.json").write_text(json.dumps(prov, indent=1, ensure_ascii=True), encoding="utf-8")
     nt = sum(len(m["tasks"]) for m in missions.values())
     nreal = sum(1 for p in prov.values() for v in p.values() if v.startswith("real:"))
     print(f"Wrote {len(missions)} missions / {nt} tasks to {a.out} ({nreal} tasks from real strike events)")

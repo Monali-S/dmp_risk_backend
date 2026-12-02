@@ -18,12 +18,12 @@ class MissionStore:
         self._data: Dict[str, dict] = {}
         if self.path.exists():
             try:
-                self._data = json.loads(self.path.read_text())
+                self._data = json.loads(self.path.read_text(encoding="utf-8"))
             except json.JSONDecodeError:
                 self._data = {}
 
     def _flush(self) -> None:
-        self.path.write_text(json.dumps(self._data, indent=2))
+        self.path.write_text(json.dumps(self._data, indent=2), encoding="utf-8")
 
     def create(self, mission: Mission) -> Mission:
         with self._lock:

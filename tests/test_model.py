@@ -1,3 +1,5 @@
+import json
+
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
@@ -6,6 +8,7 @@ from app.evaluation import run_benchmark, sample_air_defence_mission
 from app.risk_model import base_risks, predict, propagate
 from app.schemas import Mission, Relation, RelationType, Task
 from app.simulation import monte_carlo
+from app.store import MissionStore
 
 H, S = RelationType.hierarchical, RelationType.synergistic
 
@@ -40,6 +43,24 @@ def test_cycle_rejected():
     with pytest.raises(ValueError):
         Mission(name="m", tasks=[_t("A"), _t("B")], relations=[
             Relation(type=H, sources=["A"], target="B"), Relation(type=H, sources=["B"], target="A")])
+
+
+def test_store_reads_utf8_json(tmp_path):
+    path = tmp_path / "missions.json"
+    payload = {
+        "utf8-id": {
+            "id": "utf8-id",
+            "name": "航天任务 🚀",
+            "tasks": [{"id": "A"}],
+            "relations": [],
+        }
+    }
+    path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
+    mission = MissionStore(str(path)).get("utf8-id")
+
+    assert mission is not None
+    assert mission.name == "航天任务 🚀"
 
 
 def test_model_matches_monte_carlo_on_chain():
