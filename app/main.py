@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import risk_model
 from .evaluation import compare_methods, run_benchmark, sample_air_defence_mission
 from .schemas import BenchmarkRequest, Mission, WhatIfRequest
+from .real_benchmark import run_real_benchmark
 from .store import MissionStore
 
 app = FastAPI(
@@ -108,4 +109,12 @@ def compare(mission_id: str, n_sim: int = 20000):
 def benchmark(req: BenchmarkRequest):
     out = run_benchmark(req.n_scenarios, req.n_tasks, req.n_sim, req.seed)
     out.pop("rows")  # keep response small; use CLI/notebook for per-scenario rows
+    return out
+
+@app.post("/benchmark/real")
+def benchmark_real(n_missions: int = 20, n_sim: int = 5000, seed: int = 42):
+    n_missions = max(1, min(n_missions, 100))
+    n_sim = max(1000, min(n_sim, 20000))
+    out = run_real_benchmark(os.getenv("MISSION_DB", "data/missions.json"), n_missions, n_sim, seed)
+    out.pop("rows")
     return out

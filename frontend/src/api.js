@@ -27,4 +27,6 @@ export const api = {
     req(`/missions/${id}/whatif`, { method: 'POST', body: JSON.stringify({ mitigations }) }),
   compare: (id, nSim) => req(`/missions/${id}/compare?n_sim=${nSim}`, { method: 'POST' }),
   benchmark: (body) => req('/benchmark', { method: 'POST', body: JSON.stringify(body) }),
+  benchmarkReal: (p) =>
+    req(`/benchmark/real?n_missions=${p.n_missions}&n_sim=${p.n_sim}&seed=${p.seed}`, { method: 'POST' }),
 }

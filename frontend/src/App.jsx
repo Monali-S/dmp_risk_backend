@@ -287,28 +287,41 @@ function Compare({ mission }) {
 }
 
 function Benchmark() {
+  const [real, setReal] = useState(true)
   const [f, setF] = useState({ n_scenarios: 30, n_tasks: 12, n_sim: 5000, seed: 42 })
+  const [r, setR] = useState({ n_missions: 20, n_sim: 5000, seed: 42 })
   const [res, setRes] = useState(null)
   const [err, setErr] = useState(null)
   const [busy, setBusy] = useState(false)
   const run = async () => {
-    setBusy(true); setErr(null)
-    try { setRes(await api.benchmark(f)) } catch (e) { setErr(e.message) }
+    setBusy(true); setErr(null); setRes(null)
+    try { setRes(real ? await api.benchmarkReal(r) : await api.benchmark(f)) } catch (e) { setErr(e.message) }
     setBusy(false)
   }
+  const form = real ? r : f
+  const setForm = real ? setR : setF
   return (
     <div>
-      <p className="muted">Runs the model against the baselines over many scenarios.</p>
+      <div className="tabs">
+        <button className={real ? 'on' : ''} onClick={() => { setReal(true); setRes(null) }}>Real-data missions</button>
+        <button className={!real ? 'on' : ''} onClick={() => { setReal(false); setRes(null) }}>Generated scenarios</button>
+      </div>
+      <p className="muted">
+        {real
+          ? 'Runs the model against the baselines on randomly sampled missions from the real-data dataset (air-defence and recon tasks built from real strike events).'
+          : 'Runs the model against the baselines over randomly generated scenarios.'}
+      </p>
       <div className="row wrap">
-        {Object.keys(f).map((k) => (
+        {Object.keys(form).map((k) => (
           <label key={k}>{k.replace('_', ' ')}
-            <input type="number" value={f[k]} onChange={(e) => setF({ ...f, [k]: +e.target.value })} />
+            <input type="number" value={form[k]} onChange={(e) => setForm({ ...form, [k]: +e.target.value })} />
           </label>
         ))}
-        <button className="primary" disabled={busy} onClick={run}>{busy ? 'Running…' : 'Run benchmark'}</button>
+        <button className="primary" disabled={busy} onClick={run}>{busy ? 'Running… (can take a while)' : 'Run benchmark'}</button>
       </div>
       {err && <div className="error">Error: {err}</div>}
-      {res && <NumberView data={res} />}
+      {res && real && <p className="muted">Averaged over {res.n_missions} missions, {res.n_sim} simulations each.</p>}
+      {res && <NumberView data={real ? res.summary : res} />}
       <Raw data={res} />
     </div>
   )
