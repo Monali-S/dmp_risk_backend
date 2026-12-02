@@ -5,7 +5,7 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 
 import { api, BASE } from './api'
 import {
   norm, pct, riskColor, short, findMissionRisk, findInterval,
-  extractTaskRisks, flattenNumbers, layout,
+  extractTaskRisks, flattenNumbers, layout, findRiskByPath, AFTER, BEFORE,
 } from './util'
 
 const FACTORS = ['threat', 'resource_gap', 'uncertainty', 'complexity', 'criticality']
@@ -210,12 +210,15 @@ function WhatIf({ mission, baseRisk, baseTask }) {
     catch (e) { setErr(e.message); setRes(null) }
     setBusy(false)
   }
-  const after = res ? findMissionRisk(res) : null
-  const afterTask = res ? extractTaskRisks(res, ids) : null
-  const deltas = afterTask && baseTask
-    ? Object.keys(afterTask).map((k) => ({ id: k, before: baseTask[k], after: afterTask[k], d: afterTask[k] - (baseTask[k] ?? 0) }))
+  const after = res ? (findRiskByPath(res, AFTER) ?? findMissionRisk(res)) : null
+  const before = res ? (findRiskByPath(res, BEFORE) ?? baseRisk) : baseRisk
+  const afterTask = res ? extractTaskRisks(res, ids, 'after') : null
+  const beforeTask = (res ? extractTaskRisks(res, ids, 'before', true) : null) ?? baseTask
+  const deltas = afterTask && beforeTask
+    ? Object.keys(afterTask).map((k) => ({ id: k, before: beforeTask[k], after: afterTask[k], d: norm(afterTask[k]) - norm(beforeTask[k] ?? 0) }))
         .sort((a, b) => a.d - b.d).slice(0, 12)
     : []
+  const unchanged = after !== null && before !== null && Math.abs(norm(after) - norm(before)) < 1e-9
 
   return (
     <div>
@@ -240,16 +243,22 @@ function WhatIf({ mission, baseRisk, baseTask }) {
       {err && <div className="error">Error: {err}<br />If this says 422, paste it to your developer or assistant: the mitigation format may differ.</div>}
       {res && (
         <div className="kpis">
-          <Kpi label="Mission risk before" value={pct(baseRisk)} />
-          <Kpi label="Mission risk after" value={pct(after)} color={after !== null && baseRisk !== null ? (after <= baseRisk ? '#15803d' : '#b91c1c') : undefined} />
-          <Kpi label="Change" value={after !== null && baseRisk !== null ? `${((norm(after) - norm(baseRisk)) * 100).toFixed(1)} pts` : '-'} />
+          <Kpi label="Mission risk before" value={pct(before)} />
+          <Kpi label="Mission risk after" value={pct(after)} color={after !== null && before !== null ? (norm(after) <= norm(before) ? '#15803d' : '#b91c1c') : undefined} />
+          <Kpi label="Change" value={after !== null && before !== null ? `${((norm(after) - norm(before)) * 100).toFixed(1)} pts` : '-'} />
+        </div>
+      )}
+      {res && unchanged && (
+        <div className="error">
+          The backend returned the same mission risk before and after. Check the raw response below. If it really is
+          unchanged, try mitigating an earlier task that other tasks depend on, with a stronger value (for example 0.9).
         </div>
       )}
       {!!deltas.length && (
         <div className="table-wrap" style={{ maxHeight: 240 }}>
           <table>
             <thead><tr><th>Task</th><th>Before</th><th>After</th><th>Change</th></tr></thead>
-            <tbody>{deltas.map((r) => <tr key={r.id}><td>{r.id}</td><td>{pct(r.before)}</td><td>{pct(r.after)}</td><td>{(r.d * (r.after > 1 ? 1 : 100)).toFixed(1)} pts</td></tr>)}</tbody>
+            <tbody>{deltas.map((r) => <tr key={r.id}><td>{r.id}</td><td>{pct(r.before)}</td><td>{pct(r.after)}</td><td>{(r.d * 100).toFixed(1)} pts</td></tr>)}</tbody>
           </table>
         </div>
       )}
